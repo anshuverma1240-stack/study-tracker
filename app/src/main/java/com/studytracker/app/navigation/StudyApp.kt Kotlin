@@ -1,0 +1,114 @@
+package com.studytracker.app.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.studytracker.app.ui.StudyViewModel
+import com.studytracker.app.ui.screens.PlansScreen
+import com.studytracker.app.ui.screens.ReviewsScreen
+import com.studytracker.app.ui.screens.SessionsScreen
+import com.studytracker.app.ui.screens.SubjectsScreen
+
+private enum class Destination(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+) {
+    SUBJECTS("subjects", "Subjects", Icons.Default.Book),
+    PLANS("plans", "Plans", Icons.Default.CalendarToday),
+    SESSIONS("sessions", "Log", Icons.Default.EditNote),
+    REVIEWS("reviews", "Reviews", Icons.Default.Psychology)
+}
+
+@Composable
+fun StudyApp(viewModel: StudyViewModel = viewModel()) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    val subjects by viewModel.subjects.collectAsStateWithLifecycle()
+    val plans by viewModel.plans.collectAsStateWithLifecycle()
+    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    val reviews by viewModel.reviews.collectAsStateWithLifecycle()
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                Destination.entries.forEach { dest ->
+                    NavigationBarItem(
+                        selected = currentRoute == dest.route,
+                        onClick = {
+                            navController.navigate(dest.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                        label = { Text(dest.label) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Destination.SUBJECTS.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Destination.SUBJECTS.route) {
+                SubjectsScreen(
+                    subjects = subjects,
+                    sessions = sessions,
+                    onAddSubject = viewModel::addSubject,
+                    onDeleteSubject = viewModel::deleteSubject
+                )
+            }
+            composable(Destination.PLANS.route) {
+                PlansScreen(
+                    subjects = subjects,
+                    plans = plans,
+                    onAddPlan = viewModel::addPlan,
+                    onTogglePlan = viewModel::togglePlanCompleted,
+                    onDeletePlan = viewModel::deletePlan
+                )
+            }
+            composable(Destination.SESSIONS.route) {
+                SessionsScreen(
+                    subjects = subjects,
+                    sessions = sessions,
+                    onLogSession = viewModel::logManualSession,
+                    onDeleteSession = viewModel::deleteSession
+                )
+            }
+            composable(Destination.REVIEWS.route) {
+                ReviewsScreen(
+                    reviews = reviews,
+                    onAddReview = viewModel::addDailyReview,
+                    onDeleteReview = viewModel::deleteReview
+                )
+            }
+        }
+    }
+}
